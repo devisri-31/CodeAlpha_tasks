@@ -1,5 +1,6 @@
 Task 1: Hangman Game
 A Command-line word guessing game.
+
 Features:
   * Randmon word selection
   * Limited attempts
