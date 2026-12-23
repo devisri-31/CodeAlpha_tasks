@@ -1,0 +1,332 @@
+{
+  "cells": [
+    {
+      "cell_type": "code",
+      "execution_count": null,
+      "metadata": {
+        "colab": {
+          "background_save": true
+        },
+        "collapsed": true,
+        "id": "aMPgYq9RR5LN",
+        "outputId": "c9e09f4d-4a44-4611-a7b3-a75e713d8889"
+      },
+      "outputs": [
+        {
+          "ename": "SyntaxError",
+          "evalue": "invalid syntax (2599199420.py, line 3)",
+          "output_type": "error",
+          "traceback": [
+            "\u001b[0;36m  File \u001b[0;32m\"/tmp/ipykernel_2186/2599199420.py\"\u001b[0;36m, line \u001b[0;32m3\u001b[0m\n\u001b[0;31m    import pandas as pdfrom sklearn.compose import ColumnTransformer\u001b[0m\n\u001b[0m                            ^\u001b[0m\n\u001b[0;31mSyntaxError\u001b[0m\u001b[0;31m:\u001b[0m invalid syntax\n"
+          ]
+        }
+      ],
+      "source": [
+        "\n",
+        "from google.colab import files\n",
+        "import numpy as np\n",
+        "import pandas as pdfrom sklearn.compose import ColumnTransformer\n",
+        "from sklearn.pipeline import Pipeline\n",
+        "from sklearn.impute import SimpleImputer\n",
+        "from sklearn.preprocessing import OneHotEncoder, StandardScaler\n",
+        "from sklearn.linear_model import LinearRegression\n",
+        "from sklearn.tree import DecisionTreeRegressor\n",
+        "from sklearn.ensemble import RandomForestRegressor\n",
+        "\n",
+        "linear_prep = ColumnTransformer([\n",
+        "    (\"num\", Pipeline([\n",
+        "        (\"imputer\", SimpleImputer(strategy=\"median\")),\n",
+        "        (\"scaler\", StandardScaler()),\n",
+        "    ]), num_cols),\n",
+        "    (\"cat\", Pipeline([\n",
+        "        (\"imputer\", SimpleImputer(strategy=\"most_frequent\")),\n",
+        "        (\"encoder\", OneHotEncoder(handle_unknown=\"ignore\")),\n",
+        "    ]), cat_cols),\n",
+        "])\n",
+        "\n",
+        "tree_prep = ColumnTransformer([\n",
+        "    (\"num\", Pipeline([\n",
+        "        (\"imputer\", SimpleImputer(strategy=\"median\")),\n",
+        "    ]), num_cols),\n",
+        "    (\"cat\", Pipeline([\n",
+        "        (\"imputer\", SimpleImputer(strategy=\"most_frequent\")),\n",
+        "        (\"encoder\", OneHotEncoder(handle_unknown=\"ignore\")),\n",
+        "    ]), cat_cols),\n",
+        "])\n",
+        "\n",
+        "pipelines = {\n",
+        "    \"Linear Regression\": Pipeline([\n",
+        "        (\"prep\", linear_prep),\n",
+        "        (\"model\", LinearRegression()),\n",
+        "    ]),\n",
+        "    \"Decision Tree\": Pipeline([\n",
+        "        (\"prep\", tree_prep),\n",
+        "        (\"model\", DecisionTreeRegressor(max_depth=12, min_samples_leaf=5, random_state=42)),\n",
+        "    ]),\n",
+        "    \"Random Forest\": Pipeline([\n",
+        "        (\"prep\", tree_prep),\n",
+        "        (\"model\", RandomForestRegressor(\n",
+        "            n_estimators=100, max_depth=16, min_samples_leaf=2, n_jobs=-1, random_state=42\n",
+        "        )),\n",
+        "    ]),\n",
+        "}\n",
+        "\n",
+        "preds_dict = {}\n",
+        "for name, pipe in pipelines.items():\n",
+        "    pipe.fit(X_train, y_train)\n",
+        "    preds_dict[name] = pipe.predict(X_test)\n",
+        "    print(f\"Trained & predicted: {name}\")\n",
+        "\n",
+        "from datetime import datetime\n",
+        "\n",
+        "uploaded = files.upload()  # select used_car_cleaned_final.csv\n",
+        "file_name = list(uploaded.keys())[0]\n",
+        "df = pd.read_csv(file_name)\n",
+        "\n",
+        "print(\"Loaded:\", file_name, df.shape)"
+      ]
+    },
+    {
+      "cell_type": "code",
+      "execution_count": null,
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "PIXAVK2zWswF",
+        "outputId": "947aa593-8638-4017-dbdb-638d65bb636b"
+      },
+      "outputs": [
+        {
+          "name": "stdout",
+          "output_type": "stream",
+          "text": [
+            "Train/Test: (80000, 13) (20000, 13)\n"
+          ]
+        }
+      ],
+      "source": [
+        "from sklearn.model_selection import train_test_split\n",
+        "\n",
+        "target_col = \"selling_price_inr\"\n",
+        "drop_cols = [c for c in [\"car_id\", \"Car_ID\", \"manufacturing_year\", \"Year\"] if c in df.columns]\n",
+        "\n",
+        "X_raw = df.drop(columns=drop_cols + [target_col], errors=\"ignore\")\n",
+        "y = df[target_col]\n",
+        "\n",
+        "X_fe = X_raw.copy()\n",
+        "if \"manufacturing_year\" in df.columns and \"car_age\" not in X_fe.columns:\n",
+        "    X_fe[\"car_age\"] = datetime.now().year - pd.to_numeric(df[\"manufacturing_year\"], errors=\"coerce\")\n",
+        "\n",
+        "num_cols = X_fe.select_dtypes(include=[np.number]).columns.tolist()\n",
+        "cat_cols = X_fe.select_dtypes(exclude=[np.number]).columns.tolist()\n",
+        "\n",
+        "X_train, X_test, y_train, y_test = train_test_split(\n",
+        "    X_fe, y, test_size=0.2, random_state=42\n",
+        ")\n",
+        "\n",
+        "print(\"Train/Test:\", X_train.shape, X_test.shape)"
+      ]
+    },
+    {
+      "cell_type": "code",
+      "execution_count": null,
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "collapsed": true,
+        "id": "BTOn_JhAWu_F",
+        "outputId": "da56d4a5-c060-4933-9658-7e5efd93ffe4"
+      },
+      "outputs": [
+        {
+          "name": "stdout",
+          "output_type": "stream",
+          "text": [
+            "Trained & predicted: Linear Regression\n",
+            "Trained & predicted: Decision Tree\n",
+            "Trained & predicted: Random Forest\n"
+          ]
+        }
+      ],
+      "source": [
+        "from sklearn.compose import ColumnTransformer\n",
+        "from sklearn.pipeline import Pipeline\n",
+        "from sklearn.impute import SimpleImputer\n",
+        "from sklearn.preprocessing import OneHotEncoder, StandardScaler\n",
+        "from sklearn.linear_model import LinearRegression\n",
+        "from sklearn.tree import DecisionTreeRegressor\n",
+        "from sklearn.ensemble import RandomForestRegressor\n",
+        "\n",
+        "linear_prep = ColumnTransformer([\n",
+        "    (\"num\", Pipeline([\n",
+        "        (\"imputer\", SimpleImputer(strategy=\"median\")),\n",
+        "        (\"scaler\", StandardScaler()),\n",
+        "    ]), num_cols),\n",
+        "    (\"cat\", Pipeline([\n",
+        "        (\"imputer\", SimpleImputer(strategy=\"most_frequent\")),\n",
+        "        (\"encoder\", OneHotEncoder(handle_unknown=\"ignore\")),\n",
+        "    ]), cat_cols),\n",
+        "])\n",
+        "\n",
+        "tree_prep = ColumnTransformer([\n",
+        "    (\"num\", Pipeline([\n",
+        "        (\"imputer\", SimpleImputer(strategy=\"median\")),\n",
+        "    ]), num_cols),\n",
+        "    (\"cat\", Pipeline([\n",
+        "        (\"imputer\", SimpleImputer(strategy=\"most_frequent\")),\n",
+        "        (\"encoder\", OneHotEncoder(handle_unknown=\"ignore\")),\n",
+        "    ]), cat_cols),\n",
+        "])\n",
+        "\n",
+        "pipelines = {\n",
+        "    \"Linear Regression\": Pipeline([\n",
+        "        (\"prep\", linear_prep),\n",
+        "        (\"model\", LinearRegression()),\n",
+        "    ]),\n",
+        "    \"Decision Tree\": Pipeline([\n",
+        "        (\"prep\", tree_prep),\n",
+        "        (\"model\", DecisionTreeRegressor(max_depth=12, min_samples_leaf=5, random_state=42)),\n",
+        "    ]),\n",
+        "    \"Random Forest\": Pipeline([\n",
+        "        (\"prep\", tree_prep),\n",
+        "        (\"model\", RandomForestRegressor(\n",
+        "            n_estimators=100, max_depth=16, min_samples_leaf=2, n_jobs=-1, random_state=42\n",
+        "        )),\n",
+        "    ]),\n",
+        "}\n",
+        "\n",
+        "preds_dict = {}\n",
+        "for name, pipe in pipelines.items():\n",
+        "    pipe.fit(X_train, y_train)\n",
+        "    preds_dict[name] = pipe.predict(X_test)\n",
+        "    print(f\"Trained & predicted: {name}\")"
+      ]
+    },
+    {
+      "cell_type": "code",
+      "execution_count": null,
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "1xlx2zwuYHnh",
+        "outputId": "e994ca63-ef96-4f34-e404-f1cf9d8b5553"
+      },
+      "outputs": [
+        {
+          "name": "stdout",
+          "output_type": "stream",
+          "text": [
+            "            Model           MAE          MSE          RMSE       R2\n",
+            "    Random Forest  77377.741316 1.338607e+10 115698.169207 0.916869\n",
+            "    Decision Tree  97023.113803 2.115727e+10 145455.395086 0.868608\n",
+            "Linear Regression 111365.853449 3.039040e+10 174328.432555 0.811268\n"
+          ]
+        }
+      ],
+      "source": [
+        "from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score\n",
+        "\n",
+        "eval_rows = []\n",
+        "for name, y_pred in preds_dict.items():\n",
+        "    mae = mean_absolute_error(y_test, y_pred)\n",
+        "    mse = mean_squared_error(y_test, y_pred)\n",
+        "    rmse = np.sqrt(mse)\n",
+        "    r2 = r2_score(y_test, y_pred)\n",
+        "    eval_rows.append({\n",
+        "        \"Model\": name,\n",
+        "        \"MAE\": mae,\n",
+        "        \"MSE\": mse,\n",
+        "        \"RMSE\": rmse,\n",
+        "        \"R2\": r2,\n",
+        "    })\n",
+        "\n",
+        "eval_df = pd.DataFrame(eval_rows).sort_values(\"RMSE\")\n",
+        "print(eval_df.to_string(index=False))"
+      ]
+    },
+    {
+      "cell_type": "code",
+      "execution_count": null,
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "cvgt9yqyYKTL",
+        "outputId": "4d71af47-c126-4fe1-a598-851aa51abd5a"
+      },
+      "outputs": [
+        {
+          "name": "stdout",
+          "output_type": "stream",
+          "text": [
+            "Top 10 largest Random Forest errors:\n",
+            " Actual      LR_Pred      DT_Pred      RF_Pred  RF_Abs_Error\n",
+            "2115000 1.853814e+06 3.821600e+06 3.768181e+06  1.653181e+06\n",
+            "3988000 1.960665e+06 2.933167e+06 2.677518e+06  1.310482e+06\n",
+            "1918000 1.122289e+06 7.236116e+05 8.152604e+05  1.102740e+06\n",
+            "1851000 1.118991e+06 7.236116e+05 8.089533e+05  1.042047e+06\n",
+            "1802000 1.781758e+06 3.268444e+06 2.842224e+06  1.040224e+06\n",
+            "1511000 1.659788e+06 2.463600e+06 2.527526e+06  1.016526e+06\n",
+            "1804000 1.086496e+06 7.236116e+05 8.350620e+05  9.689380e+05\n",
+            "1734000 1.057172e+06 7.236116e+05 8.081423e+05  9.258577e+05\n",
+            "4241000 2.019573e+06 3.183714e+06 3.333386e+06  9.076143e+05\n",
+            "2834000 1.405969e+06 2.003556e+06 1.936322e+06  8.976778e+05\n"
+          ]
+        }
+      ],
+      "source": [
+        "error_df = pd.DataFrame({\n",
+        "    \"Actual\": y_test.to_numpy(),\n",
+        "    \"LR_Pred\": preds_dict[\"Linear Regression\"],\n",
+        "    \"DT_Pred\": preds_dict[\"Decision Tree\"],\n",
+        "    \"RF_Pred\": preds_dict[\"Random Forest\"],\n",
+        "})\n",
+        "error_df[\"RF_Abs_Error\"] = np.abs(error_df[\"Actual\"] - error_df[\"RF_Pred\"])\n",
+        "\n",
+        "print(\"Top 10 largest Random Forest errors:\")\n",
+        "print(error_df.sort_values(\"RF_Abs_Error\", ascending=False).head(10).to_string(index=False))"
+      ]
+    },
+    {
+      "cell_type": "code",
+      "execution_count": null,
+      "metadata": {
+        "id": "kCrL2_m8anbp"
+      },
+      "outputs": [],
+      "source": [
+        "from sklearn.pipeline import Pipeline\n",
+        "from sklearn.ensemble import RandomForestRegressor\n",
+        "from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score\n",
+        "\n",
+        "tuned_rf_pipe = Pipeline([\n",
+        "    (\"prep\", tree_prep),\n",
+        "    (\"model\", RandomForestRegressor(n_estimators=100, max_depth=18, min_samples_leaf=2, n_jobs=-1, random_state=42)),\n",
+        "])\n",
+        "\n",
+        "tuned_rf_pipe.fit(X_train, y_train)\n",
+        "pred = tuned_rf_pipe.predict(X_test)\n",
+        "mse = mean_squared_error(y_test, pred)\n",
+        "\n",
+        "print(f\"MAE: {mean_absolute_error(y_test, pred):,.2f} | MSE: {mse:,.2f} | RMSE: {np.sqrt(mse):,.2f} | R2: {r2_score(y_test, pred):.4f}\")"
+      ]
+    }
+  ],
+  "metadata": {
+    "colab": {
+      "provenance": []
+    },
+    "kernelspec": {
+      "display_name": "Python 3",
+      "name": "python3"
+    },
+    "language_info": {
+      "name": "python"
+    }
+  },
+  "nbformat": 4,
+  "nbformat_minor": 0
+}
